@@ -563,7 +563,7 @@ export const ANIMS = {
 
   // Animaux (regardent vers la droite)
   dog_walk: { frames: ['dog_walk_1', 'dog_walk_2', 'dog_walk_3', 'dog_walk_4'], ms: 120 },
-  dog_idle: { frames: ['dog_stand'], ms: 1000 },
+  dog_idle: { frames: ['dog_walk_1'], ms: 1000 },
   dog_sleep: { frames: ['dog_sleep'], ms: 1000 },
   cat_walk: { frames: ['cat_walk_1', 'cat_walk_2', 'cat_walk_3', 'cat_walk_4'], ms: 140 },
   cat_idle: { frames: ['cat_sit_1', 'cat_sit_2'], ms: 1200 },

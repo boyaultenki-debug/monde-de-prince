@@ -51,6 +51,14 @@ export class Walker {
 
 type Mode = 'walk' | 'idle' | 'act' | 'rest' | 'cheer';
 
+/** Un endroit où aller, et ce qu'il y fait. */
+interface Target {
+  x: number;
+  y: number;
+  action: Action;
+  face?: 'left' | 'right';
+}
+
 /** Animation jouée pour chaque action. */
 const ACTION_ANIM: Record<Action, AnimName> = {
   idle: 'hero_idle_front',
@@ -67,7 +75,7 @@ export class Hero extends Walker {
   /** heure (ms) de début de l'animation en cours, pour la démarrer à la frame 1 */
   animStart = 0;
   private cheerLeft = 0;
-  private current: { x: number; y: number; action: Action; face?: 'left' | 'right' } | null = null;
+  private current: Target | null = null;
 
   constructor() {
     super(REST_SPOT.x - 0.1, REST_SPOT.y - 0.4, 1.5);
@@ -125,8 +133,22 @@ export class Hero extends Walker {
   }
 
   /** Les endroits où il peut aller travailler à ce moment de la partie. */
-  private targets(h: number, _world: World) {
-    return POIS.filter((p) => h >= p.from && (p.until === undefined || h < p.until));
+  private targets(h: number, world: World): Target[] {
+    const list: Target[] = POIS.filter((p) => h >= p.from && (p.until === undefined || h < p.until));
+    // Couper du bois : un arbre au hasard au fond de la parcelle. Il se place juste devant
+    // (vers le centre de la parcelle), et regarde l'arbre, donc on le voit de dos.
+    const trees = world.farTrees(h);
+    if (trees.length) {
+      const t = trees[Math.floor(Math.random() * trees.length)];
+      const { lo, hi } = world.bounds(h);
+      const c = (lo + hi) / 2;
+      const d = Math.hypot(c - t.x, c - t.y) || 1;
+      const x = t.x + ((c - t.x) / d) * 0.9;
+      const y = t.y + ((c - t.y) / d) * 0.9;
+      const face = t.x - x - (t.y - y) < 0 ? 'left' : 'right';
+      list.push({ x, y, action: 'chop', face });
+    }
+    return list;
   }
 
   /** Animation à afficher maintenant (avec repli sur la vue de face si un sprite manque). */
@@ -152,5 +174,40 @@ export class Hero extends Walker {
     if (hasSprite(a)) return a;
     if (this.mode === 'walk' && hasSprite('hero_walk_front')) return 'hero_walk_front';
     return 'hero_idle_front';
+  }
+}
+
+/** Un animal de compagnie : le chien suit le héros, le chat traîne près de la maison. */
+export class Pet extends Walker {
+  constructor(
+    public kind: 'dog' | 'cat',
+    x: number,
+    y: number,
+  ) {
+    super(x, y, kind === 'dog' ? 1.9 : 1.2);
+  }
+
+  update(dt: number, running: boolean, hero: Hero) {
+    this.step(dt);
+    if (this.moving) return;
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.wait = 2 + Math.random() * 4;
+    const r = () => Math.random() * 2 - 1;
+    if (!running) {
+      // il va dormir : le chien près du feu, le chat devant la maison
+      if (this.kind === 'dog') this.goTo(REST_SPOT.x + 1, REST_SPOT.y - 0.5);
+      else this.goTo(9.4, 7.6);
+    } else if (this.kind === 'dog') {
+      this.goTo(hero.tx + r() * 1.2, hero.ty + 0.6 + Math.random() * 0.8);
+    } else {
+      this.goTo(9.5 + r() * 1.5, 7.5 + r() * 1.5);
+    }
+  }
+
+  anim(running: boolean): AnimName {
+    if (this.moving) return this.kind === 'dog' ? 'dog_walk' : 'cat_walk';
+    if (!running) return this.kind === 'dog' ? 'dog_sleep' : 'cat_sleep';
+    return this.kind === 'dog' ? 'dog_idle' : 'cat_idle';
   }
 }

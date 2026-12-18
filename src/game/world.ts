@@ -54,7 +54,7 @@ const SMALL_DECOR: AssetName[] = [
 export class World {
   private ground: AssetName[][] = []; // ground[y - MIN][x - MIN]
   private decor: Decor[] = [];
-  private cache = { key: '', objects: [] as WorldObject[] };
+  private cache = { key: '', objects: [] as WorldObject[], farTrees: [] as WorldObject[] };
 
   constructor() {
     this.generate();
@@ -194,6 +194,7 @@ export class World {
     }
 
     const visible: WorldObject[] = [];
+    const farTrees: WorldObject[] = [];
     for (const d of this.decor) {
       const tx = Math.floor(d.x);
       const ty = Math.floor(d.y);
@@ -204,9 +205,17 @@ export class World {
       if (this.patchAt(tx, ty, h)) continue;
       if (clearZones.some((z) => Math.hypot(d.x - z.x, d.y - z.y) < z.r)) continue;
       visible.push(d);
+      // arbres du fond (en haut de l'écran) : le héros peut aller les couper en restant de dos
+      if (d.edge && (tx - lo < 2 || ty - lo < 2)) farTrees.push(d);
     }
 
-    this.cache = { key, objects: [...visible, ...placed] };
+    this.cache = { key, objects: [...visible, ...placed], farTrees };
     return this.cache.objects;
+  }
+
+  /** Arbres de lisière au fond de la parcelle (où le héros va couper du bois). */
+  farTrees(h: number): WorldObject[] {
+    this.objects(h);
+    return this.cache.farTrees;
   }
 }

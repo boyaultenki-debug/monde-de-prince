@@ -1,8 +1,9 @@
 // Point d'entrée : charge les sprites, crée le monde, lance la boucle.
 import { BASE, World } from './game/world';
-import { Hero } from './game/hero';
+import { Hero, Pet } from './game/hero';
+import { PETS } from './data/stages';
 import { WorkTimer } from './game/state';
-import { drawWorld } from './render/draw';
+import { drawWorld, type Actor } from './render/draw';
 import { loadSprites } from './render/sprites';
 import { View } from './ui/controls';
 import { Hud } from './ui/hud';
@@ -18,6 +19,7 @@ async function start() {
   const timer = new WorkTimer();
   const world = new World();
   const hero = new Hero();
+  const pets = new Map<'dog' | 'cat', Pet>();
   // sur téléphone le panneau est en bas : on centre le monde au-dessus de lui
   const view = new View(canvas, () => (innerWidth <= 600 ? hudEl.offsetHeight + 10 : 0));
 
@@ -63,8 +65,24 @@ async function start() {
     if (hud.update(now) !== null) hero.cheer();
     hero.update(dt, t, timer.running, h, world);
 
+    // les animaux arrivent avec les paliers (et repartent si on remet le compteur à zéro)
+    const actors: Actor[] = [];
+    for (const p of PETS) {
+      if (h < p.from) {
+        pets.delete(p.kind);
+        continue;
+      }
+      let pet = pets.get(p.kind);
+      if (!pet) {
+        pet = new Pet(p.kind, hero.x + 0.8, hero.y + 0.8);
+        pets.set(p.kind, pet);
+      }
+      pet.update(dt, timer.running, hero);
+      actors.push({ walker: pet, sprite: pet.anim(timer.running) });
+    }
+
     view.setPlotTiles(BASE + 2 * world.ext(h));
-    drawWorld(ctx, view.cam, world, h, hero, [], t, !timer.running);
+    drawWorld(ctx, view.cam, world, h, hero, actors, t, !timer.running);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
