@@ -1,0 +1,40 @@
+MONDE DE PRINCE - pack pixel art (version 0)
+
+CONTENU
+- pack pixel/tuiles   8 tuiles de sol (herbe, herbe seche, terre, boue, sable, gravier, terre craquelee, paves)
+- pack pixel/perso    le perso au repos, 4 vues (face gauche/droite, dos gauche/droite)
+- pack pixel/apercu_pack_x4.png   apercu agrandi 4 fois
+- planches originales/   les images brutes recues de l'IA, a garder
+- outils/pixelize.py     decoupe une planche IA en sprites natifs
+- outils/palette_v0.png  palette commune de 48 couleurs (+ .txt avec les codes hex)
+
+ECHELLE (a ne plus changer)
+- Tuile : 64 px de large, losange 64x32 + environ 11 px d'epaisseur. Affichee x2 dans le jeu = tuile de 128x64 a l'ecran.
+- Perso : 64 px de haut, a la meme echelle de pixel que les tuiles. Affiche aussi x2.
+- Toujours afficher avec un agrandissement ENTIER (x2, x3) et sans lissage (nearest neighbor).
+
+COMMENT AJOUTER UNE PLANCHE
+  python3 outils/pixelize.py sheet planche.png --out "pack pixel/xxx" --ref width --size 64 --bg "#FF00FF" --palette outils/palette_v0.png --names nom1,nom2
+- Tuiles : --ref width --size 64
+- Persos et objets : --ref height ou width, avec la meme echelle de pixel que les tuiles.
+  Astuce : dessiner le perso dans un coin de chaque planche permet de verifier l'echelle.
+
+LIMITES ACTUELLES
+- Les images IA ne sont pas de vrais pixels : la conversion est automatique, quelques retouches a la main (Aseprite, Pixelorama) seront necessaires.
+- Le t-shirt blanc du perso devient gris clair : a retoucher.
+
+=== SCRIPT UNIQUE : outils/traiter_planche.py ===
+Pour chaque nouvelle planche ChatGPT :
+  python3 outils/traiter_planche.py planche.png --out "pack pixel/mon_lot" [--names noms.txt] [--fit 32] [--min-area 25]
+- fait tout : fond, traits, texte, echelle (perso de reference = 64 px), effacement du perso colle aux batiments,
+  palette, noms (liste de ChatGPT collee dans noms.txt, un nom par ligne), catalogue.png + index.csv.
+- planches de persos/animations : ajouter --keepref --ref "wmin,wmax,hmin,hmax,ymin,ymax"
+- icones : --fit 32 ; planches d'effets (petites particules) : --min-area 25
+Dependances : pip install numpy pillow scipy opencv-python-headless
+
+=== PLANCHE P5 : vue de dos + animations (pack pixel/p5_vue_de_dos_animations) ===
+Noms lisibles : hero_idle_back_1-2, hero_walk_back_1-5 (5 frames), hero_hammer_back_1-3, hero_chop_back_1-3,
+hero_type_back_1-2, hero_sleep_1-2, hero_coffee_1-2 (vue de face/3-4), hero_carry_planks_1-4, hero_carry_bucket_1-5.
+Les vues "back" sont en back-right : miroir horizontal pour back-left.
+Le prototype index.html les utilise deja pour la marche vers le haut de l'ecran.
+Les objets (caisse, souche) dessines avec le perso dans hammer/chop sont des props de scene : a decouper si besoin.
