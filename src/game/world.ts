@@ -1,39 +1,59 @@
-// Le monde : sol, arbres et décor, objets des paliers.
-// Tout est calculé à partir du nombre d'heures : pas d'état caché.
-import type { AssetName, SpriteRef } from '../assets';
+// La carte : 36 × 36 cases en 3 × 3 blocs de 12. Générée une fois (graine fixe),
+// puis modifiée par le joueur (sols, props retirés) : ces modifications sont gardées
+// dans la sauvegarde et réappliquées au chargement.
+//
+// Coordonnées : la case (x, y) couvre [x, x+1) × [y, y+1). x augmente vers le
+// bas-droite de l'écran, y vers le bas-gauche.
+import { START } from '../data/config';
 import {
-  GROUND_PATCHES,
-  PLOT_GROWTH,
-  SLOTS,
-  STAGES,
-  type Slot,
-  type SlotId,
-  type Stage,
-} from '../data/stages';
+  BEACH_SEA_FROM_Y,
+  BIOMES,
+  BLOCK,
+  FOREST_BLOCKS,
+  FOREST_PROPS,
+  MAP,
+  MEADOW_PROPS,
+  PARCELS,
+  START_BLOCK,
+  type Parcel,
+  type PropDef,
+} from '../data/parcels';
+import type { AssetName, SpriteRef } from '../data/sprites';
+import { GROUNDS, type GroundId, type WaterLevel } from '../data/terrain';
 
-/** Taille de la parcelle de départ (tuiles 0 à 13). */
-export const BASE = 14;
-/** Agrandissement maximum prévu de chaque côté (en tuiles). */
-const MAX_EXT = 12;
-const MIN = -MAX_EXT;
-const MAX = BASE - 1 + MAX_EXT;
+export const N = MAP;
+const S0 = { x: START_BLOCK.bx * BLOCK, y: START_BLOCK.by * BLOCK };
 
-/** Un objet à dessiner, posé au sol au point (x, y). */
-export interface WorldObject {
-  sprite: SpriteRef;
+/** Une empreinte au sol : w × h cases à partir de (x, y). */
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Un prop posé sur une case (arbre, rocher, objet de biome). */
+export interface Prop {
+  def: PropDef;
+  /** position au sol (centre de la case + petit décalage) */
   x: number;
   y: number;
 }
 
-interface Decor extends WorldObject {
-  sprite: AssetName;
-  /** arbre de lisière : visible seulement au bord de la parcelle */
-  edge: boolean;
-}
-
-export interface Bounds {
-  lo: number;
-  hi: number;
+/** Décor fixe (camp, clôtures, panneaux) : ne se retire pas avec les outils de terrain. */
+export interface Decor {
+  sprite: SpriteRef;
+  x: number;
+  y: number;
+  scale: number;
+  /** la tente disparaît après la première construction */
+  tent?: boolean;
+  /** clôture / panneau d'une parcelle (disparaît à l'achat) */
+  parcel?: number;
+  /** sprite retourné (clôtures le long de l'axe y) */
+  flip?: boolean;
+  /** toujours dessiné par-dessus (panneaux à vendre / vendu, pour qu'aucun arbre ne les cache) */
+  top?: boolean;
 }
 
 /** Générateur pseudo-aléatoire : la même graine donne toujours le même monde. */
@@ -42,180 +62,249 @@ function rng(seed: number) {
   return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
-const TREES: AssetName[] = [
-  'tree_pine', 'tree_pine_small', 'tree_pine_tall', 'tree_oak', 'tree_birch',
-  'tree_apple', 'tree_pine', 'tree_pine', 'tree_oak',
-];
-const SMALL_DECOR: AssetName[] = [
-  'bush_1', 'bush_2', 'flowers_white', 'flowers_yellow', 'flowers_red',
-  'rock_1', 'rock_2', 'fern', 'mushroom', 'stump',
-];
+function pick<T>(R: () => number, list: T[], weight: (t: T) => number): T {
+  const total = list.reduce((a, t) => a + weight(t), 0);
+  let r = R() * total;
+  for (const t of list) {
+    r -= weight(t);
+    if (r <= 0) return t;
+  }
+  return list[list.length - 1];
+}
 
 export class World {
-  private ground: AssetName[][] = []; // ground[y - MIN][x - MIN]
-  private decor: Decor[] = [];
-  private cache = { key: '', objects: [] as WorldObject[], farTrees: [] as WorldObject[] };
+  /** sol actuel de chaque case */
+  readonly ground: GroundId[] = [];
+  /** prop actuel de chaque case (null = rien) */
+  readonly props: (Prop | null)[] = [];
+  /** cases où l'on ne peut rien faire (camp, poste de travail, souche) */
+  private reservedSet = new Set<number>();
+  readonly decor: Decor[] = [];
+  /** à chaque modification du sol : numéro du bloc à redessiner */
+  onGroundChange: (bx: number, by: number) => void = () => {};
+
+  /** points remarquables de la zone de départ (cases globales) */
+  readonly office = { x: S0.x + START.office.x + 0.5, y: S0.y + START.office.y + 0.5 };
+  readonly stump = { x: S0.x + START.stump.x + 0.5, y: S0.y + START.stump.y + 0.5 };
+  readonly rest = { x: S0.x + START.camp.x1 + 0.7, y: S0.y + START.camp.y1 + 0.9 };
 
   constructor() {
     this.generate();
   }
 
   // ---------------------------------------------------------
-  //  Génération (une seule fois au démarrage)
+  //  Génération
   // ---------------------------------------------------------
   private generate() {
-    for (let y = MIN; y <= MAX; y++) this.ground.push(new Array<AssetName>(MAX - MIN + 1).fill('grass_1'));
-
-    // 1) La parcelle de départ : exactement le même tirage que le prototype.
     const R = rng(7);
-    const N = BASE;
-    const CAMP = { x: 4, y: 8 };
-    const SITE = { x: 8, y: 5 };
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
+    for (let i = 0; i < N * N; i++) {
+      this.ground.push('grass');
+      this.props.push(null);
+    }
+    for (let by = 0; by < 3; by++)
+      for (let bx = 0; bx < 3; bx++) {
+        if (bx === START_BLOCK.bx && by === START_BLOCK.by) this.genStart(R);
+        else if (FOREST_BLOCKS.some((f) => f.bx === bx && f.by === by)) this.genForest(R, bx, by);
+        else {
+          const p = PARCELS.findIndex((q) => q.bx === bx && q.by === by);
+          if (p >= 0) this.genParcel(R, p);
+        }
+      }
+  }
+
+  private setProp(R: () => number, x: number, y: number, def: PropDef) {
+    const j = () => (R() - 0.5) * 0.3;
+    this.props[this.idx(x, y)] = { def, x: x + 0.5 + j(), y: y + 0.5 + j() };
+  }
+
+  private genStart(R: () => number) {
+    const L = START.lake;
+    const C = START.camp;
+    for (let ly = 0; ly < BLOCK; ly++)
+      for (let lx = 0; lx < BLOCK; lx++) {
+        const x = S0.x + lx;
+        const y = S0.y + ly;
+        const i = this.idx(x, y);
+        const inLake = lx >= L.x0 && lx <= L.x1 && ly >= L.y0 && ly <= L.y1;
+        const lakeCore = lx > L.x0 && lx < L.x1 && ly > L.y0 && ly < L.y1;
+        if (inLake) this.ground[i] = lakeCore ? 'deep' : 'shallow';
+        else if (Math.hypot(lx - (C.x0 + C.x1) / 2, ly - (C.y0 + C.y1) / 2) < 2.2) this.ground[i] = 'dirt';
+        const inCamp = lx >= C.x0 - 1 && lx <= C.x1 + 1 && ly >= C.y0 - 1 && ly <= C.y1 + 1;
+        const nearOffice = Math.abs(lx - START.office.x) <= 1 && Math.abs(ly - START.office.y) <= 1;
+        const nearStump = Math.abs(lx - START.stump.x) <= 1 && Math.abs(ly - START.stump.y) <= 1;
+        if ((lx >= C.x0 && lx <= C.x1 && ly >= C.y0 && ly <= C.y1) || (lx === START.stump.x && ly === START.stump.y))
+          this.reservedSet.add(i);
+        if (nearOffice) this.reservedSet.add(i);
         const r = R();
-        this.setGround(x, y, r < 0.55 ? 'grass_1' : r < 0.85 ? 'grass_2' : 'grass_dry');
+        if (inLake || inCamp || nearOffice || nearStump) continue;
+        const edge = Math.min(lx, ly, BLOCK - 1 - lx, BLOCK - 1 - ly);
+        if (edge < START.forestBand && r < START.forestDensity) this.setProp(R, x, y, pick(R, FOREST_PROPS, (p) => p.weight));
+        else if (edge >= START.forestBand && r < START.meadowDensity) this.setProp(R, x, y, pick(R, MEADOW_PROPS, (p) => p.weight));
       }
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        if (Math.hypot(x - CAMP.x, y - CAMP.y) < 1.6) this.setGround(x, y, 'dirt');
-        if (Math.abs(x - SITE.x) <= 1.5 && Math.abs(y - SITE.y) <= 1.5) this.setGround(x, y, 'dirt');
-      }
-    const near = (x: number, y: number, p: { x: number; y: number }, r: number) => Math.hypot(x - p.x, y - p.y) < r;
-    for (let y = 0; y < N; y++)
-      for (let x = 0; x < N; x++) {
-        const edge = x < 2 || y < 2 || x > N - 3 || y > N - 3;
-        if (near(x, y, CAMP, 2.6) || near(x, y, SITE, 2.6)) continue;
-        const r = R();
-        if (edge && r < 0.55) this.decor.push({ sprite: TREES[Math.floor(R() * TREES.length)], x, y, edge: true });
-        else if (!edge && r < 0.12)
-          this.decor.push({ sprite: SMALL_DECOR[Math.floor(R() * 10)], x: x + 0.3, y: y + 0.3, edge: false });
-      }
+    // le camp
+    const cx = S0.x + C.x0;
+    const cy = S0.y + C.y0;
     this.decor.push(
-      { sprite: 'rock_big', x: 11, y: 9, edge: false },
-      { sprite: 'tree_dead', x: 2.5, y: 6.5, edge: false },
-      { sprite: 'firewood_stack', x: 3, y: 10, edge: false },
+      { sprite: 'tent', x: cx + 1.2, y: cy + 0.9, scale: 2, tent: true },
+      { sprite: 'campfire_lit', x: cx + 2.4, y: cy + 2.3, scale: 1.2 },
+      { sprite: 'sleeping_bag', x: cx + 0.6, y: cy + 2.4, scale: 1.2 },
+      { sprite: 'backpack', x: cx + 0.3, y: cy + 1.4, scale: 1 },
+      { sprite: 'barrel', x: cx + 2.8, y: cy + 0.5, scale: 1 },
+      { sprite: 'crate_1', x: cx + 2.9, y: cy + 1.3, scale: 1 },
+      { sprite: 'cooler', x: cx + 1.6, y: cy + 2.8, scale: 1 },
+      { sprite: 'camp_chair', x: cx + 2.9, y: cy + 2.8, scale: 1 },
+      { sprite: 'stump', x: this.stump.x, y: this.stump.y, scale: 1.5 },
+      { sprite: 'firewood_stack', x: this.stump.x - 0.7, y: this.stump.y + 0.6, scale: 1.1 },
     );
+  }
 
-    // 2) Les terres autour, révélées quand la parcelle s'agrandit.
-    //    Chaque tuile a un arbre possible (s'il est en lisière) et un petit décor possible (s'il est à l'intérieur).
-    const R2 = rng(2024);
-    for (let y = MIN; y <= MAX; y++)
-      for (let x = MIN; x <= MAX; x++) {
-        if (x >= 0 && x < N && y >= 0 && y < N) continue;
-        const r = R2();
-        this.setGround(x, y, r < 0.55 ? 'grass_1' : r < 0.85 ? 'grass_2' : 'grass_dry');
-        if (R2() < 0.55) this.decor.push({ sprite: TREES[Math.floor(R2() * TREES.length)], x, y, edge: true });
-        if (R2() < 0.1)
-          this.decor.push({ sprite: SMALL_DECOR[Math.floor(R2() * 10)], x: x + 0.3, y: y + 0.3, edge: false });
+  private genForest(R: () => number, bx: number, by: number) {
+    for (let ly = 0; ly < BLOCK; ly++)
+      for (let lx = 0; lx < BLOCK; lx++) {
+        const x = bx * BLOCK + lx;
+        const y = by * BLOCK + ly;
+        if (R() < 0.92) this.setProp(R, x, y, pick(R, FOREST_PROPS, (p) => p.weight));
       }
   }
 
-  private setGround(x: number, y: number, t: AssetName) {
-    this.ground[y - MIN][x - MIN] = t;
-  }
-
-  // ---------------------------------------------------------
-  //  Questions sur le monde à un instant donné (h = heures)
-  // ---------------------------------------------------------
-
-  /** Tuiles ajoutées de chaque côté de la parcelle de départ. */
-  ext(h: number): number {
-    let e = 0;
-    for (const [hh, v] of PLOT_GROWTH) if (h >= hh) e = v;
-    return Math.min(e, MAX_EXT);
-  }
-
-  /** Première et dernière tuile de la parcelle (identiques en x et en y). */
-  bounds(h: number): Bounds {
-    const e = this.ext(h);
-    return { lo: -e, hi: BASE - 1 + e };
-  }
-
-  /** Index du dernier palier atteint. */
-  stageIndex(h: number): number {
-    let i = 0;
-    for (let k = 0; k < STAGES.length; k++) if (h >= STAGES[k].h) i = k;
-    return i;
-  }
-
-  stage(h: number): Stage {
-    return STAGES[this.stageIndex(h)];
-  }
-
-  /** Niveau de richesse actuel (index dans TIERS). */
-  tier(h: number): number {
-    let t = 0;
-    for (const s of STAGES) if (h >= s.h && s.tier !== undefined) t = s.tier;
-    return t;
-  }
-
-  /** Sprite de chaque emplacement après tous les paliers atteints. */
-  slots(h: number): Map<SlotId, SpriteRef> {
-    const out = new Map<SlotId, SpriteRef>();
-    for (const s of STAGES) {
-      if (h < s.h) break;
-      if (!s.set) continue;
-      for (const [id, sprite] of Object.entries(s.set) as [SlotId, SpriteRef | null][]) {
-        if (sprite) out.set(id, sprite);
-        else out.delete(id);
+  private genParcel(R: () => number, p: number) {
+    const parcel = PARCELS[p];
+    const biome = BIOMES[parcel.biome];
+    const x0 = parcel.bx * BLOCK;
+    const y0 = parcel.by * BLOCK;
+    for (let ly = 0; ly < BLOCK; ly++)
+      for (let lx = 0; lx < BLOCK; lx++) {
+        const x = x0 + lx;
+        const y = y0 + ly;
+        const i = this.idx(x, y);
+        const g = pick(R, biome.grounds as [GroundId, number][], (gw) => gw[1])[0];
+        this.ground[i] = g;
+        // la plage : la mer au bord de la carte
+        if (parcel.biome === 'beach' && ly >= BEACH_SEA_FROM_Y) {
+          this.ground[i] = 'sea';
+          continue;
+        }
+        if (R() < biome.density) this.setProp(R, x, y, pick(R, biome.props as PropDef[], (q) => q.weight));
       }
+    this.addFences(p);
+  }
+
+  /** Clôture tout autour de la parcelle, avec le panneau "à vendre" côté zone de départ. */
+  private addFences(p: number) {
+    const q = PARCELS[p];
+    const x0 = q.bx * BLOCK;
+    const y0 = q.by * BLOCK;
+    const x1 = x0 + BLOCK;
+    const y1 = y0 + BLOCK;
+    // pas de clôture dans la mer
+    const land = (x: number, y: number) => this.ground[this.idx(Math.min(N - 1, x), Math.min(N - 1, y))] !== 'sea';
+    for (let i = 0; i < BLOCK; i++) {
+      // bords le long de x (y constant) et le long de y (x constant)
+      if (land(x0 + i, y0)) this.decor.push({ sprite: 'fence_x', x: x0 + i + 0.5, y: y0 + 0.02, scale: 0.75, parcel: p });
+      if (land(x0 + i, y1 - 1)) this.decor.push({ sprite: 'fence_x', x: x0 + i + 0.5, y: y1 - 0.02, scale: 0.75, parcel: p });
+      if (land(x0, y0 + i)) this.decor.push({ sprite: 'fence_x', x: x0 + 0.02, y: y0 + i + 0.5, scale: 0.75, parcel: p, flip: true });
+      if (land(x1 - 1, y0 + i)) this.decor.push({ sprite: 'fence_x', x: x1 - 0.02, y: y0 + i + 0.5, scale: 0.75, parcel: p, flip: true });
     }
-    return out;
+    const s = this.signSpot(p);
+    this.decor.push({ sprite: 'sign_for_sale', x: s.x, y: s.y, scale: 1.2, parcel: p, top: true });
   }
 
-  /** Sol de la tuile (x, y), ou null si elle est hors de la parcelle. */
-  groundAt(x: number, y: number, h: number): AssetName | null {
-    const { lo, hi } = this.bounds(h);
-    if (x < lo || x > hi || y < lo || y > hi) return null;
-    return this.patchAt(x, y, h) ?? this.ground[y - MIN][x - MIN];
+  /** Où est planté le panneau d'une parcelle : au milieu du bord tourné vers la zone de départ. */
+  signSpot(p: number): { x: number; y: number } {
+    const q = PARCELS[p];
+    const cx = q.bx * BLOCK + BLOCK / 2;
+    const cy = q.by * BLOCK + BLOCK / 2;
+    const dx = Math.sign(START_BLOCK.bx - q.bx);
+    const dy = Math.sign(START_BLOCK.by - q.by);
+    return { x: cx + dx * (BLOCK / 2 - 0.7), y: cy + dy * (BLOCK / 2 - 0.7) };
   }
 
-  private patchAt(x: number, y: number, h: number): AssetName | null {
-    let t: AssetName | null = null;
-    for (const p of GROUND_PATCHES)
-      if (h >= p.h && x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1) t = p.tile;
-    return t;
+  // ---------------------------------------------------------
+  //  Modifications (sauvegardées comme différences)
+  // ---------------------------------------------------------
+  /** Réapplique les modifications d'une sauvegarde. */
+  applyEdits(ground: Record<number, GroundId>, removed: number[]) {
+    for (const [k, g] of Object.entries(ground)) if (g in GROUNDS) this.ground[+k] = g;
+    for (const i of removed) this.props[i] = null;
   }
 
-  /** Tous les objets visibles (décor + objets des paliers), pas encore triés. */
-  objects(h: number): WorldObject[] {
-    const { lo, hi } = this.bounds(h);
-    const key = `${this.stageIndex(h)}|${lo}`;
-    if (this.cache.key === key) return this.cache.objects;
-
-    const slots = this.slots(h);
-    const placed: WorldObject[] = [];
-    const clearZones: { x: number; y: number; r: number }[] = [];
-    for (const [id, sprite] of slots) {
-      const s: Slot = SLOTS[id];
-      placed.push({ sprite, x: s.x, y: s.y });
-      clearZones.push({ x: s.x, y: s.y, r: s.clear ?? 0.9 });
+  setGround(i: number, g: GroundId) {
+    this.ground[i] = g;
+    const x = i % N;
+    const y = (i - x) / N;
+    this.onGroundChange(Math.floor(x / BLOCK), Math.floor(y / BLOCK));
+    // la case et ses voisines peuvent changer de rive : on redessine aussi les blocs voisins
+    for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (this.inside(nx, ny) && (Math.floor(nx / BLOCK) !== Math.floor(x / BLOCK) || Math.floor(ny / BLOCK) !== Math.floor(y / BLOCK)))
+        this.onGroundChange(Math.floor(nx / BLOCK), Math.floor(ny / BLOCK));
     }
-
-    const visible: WorldObject[] = [];
-    const farTrees: WorldObject[] = [];
-    for (const d of this.decor) {
-      const tx = Math.floor(d.x);
-      const ty = Math.floor(d.y);
-      if (tx < lo || tx > hi || ty < lo || ty > hi) continue;
-      const distToEdge = Math.min(tx - lo, hi - tx, ty - lo, hi - ty);
-      // arbres : seulement en lisière ; petit décor : seulement à l'intérieur
-      if (d.edge !== distToEdge < 2) continue;
-      if (this.patchAt(tx, ty, h)) continue;
-      if (clearZones.some((z) => Math.hypot(d.x - z.x, d.y - z.y) < z.r)) continue;
-      visible.push(d);
-      // arbres du fond (en haut de l'écran) : le héros peut aller les couper en restant de dos
-      if (d.edge && (tx - lo < 2 || ty - lo < 2)) farTrees.push(d);
-    }
-
-    this.cache = { key, objects: [...visible, ...placed], farTrees };
-    return this.cache.objects;
   }
 
-  /** Arbres de lisière au fond de la parcelle (où le héros va couper du bois). */
-  farTrees(h: number): WorldObject[] {
-    this.objects(h);
-    return this.cache.farTrees;
+  removeProp(i: number) {
+    this.props[i] = null;
   }
+
+  // ---------------------------------------------------------
+  //  Questions
+  // ---------------------------------------------------------
+  idx(x: number, y: number) {
+    return y * N + x;
+  }
+
+  inside(x: number, y: number): boolean {
+    return x >= 0 && y >= 0 && x < N && y < N;
+  }
+
+  water(x: number, y: number): WaterLevel {
+    return this.inside(x, y) ? GROUNDS[this.ground[this.idx(x, y)]].water : 0;
+  }
+
+  reserved(x: number, y: number): boolean {
+    return this.reservedSet.has(this.idx(x, y));
+  }
+
+  /** Parcelle (index dans PARCELS) qui contient la case, ou -1 (départ, forêt). */
+  parcelAt(x: number, y: number): number {
+    const bx = Math.floor(x / BLOCK);
+    const by = Math.floor(y / BLOCK);
+    return PARCELS.findIndex((q) => q.bx === bx && q.by === by);
+  }
+
+  parcel(p: number): Parcel {
+    return PARCELS[p];
+  }
+
+  /** La case est-elle au joueur ? (zone de départ + parcelles achetées) */
+  owned(x: number, y: number, bought: readonly number[]): boolean {
+    if (!this.inside(x, y)) return false;
+    const bx = Math.floor(x / BLOCK);
+    const by = Math.floor(y / BLOCK);
+    if (bx === START_BLOCK.bx && by === START_BLOCK.by) return true;
+    const p = this.parcelAt(x, y);
+    return p >= 0 && bought.includes(p);
+  }
+
+  /** Sprite de sol à dessiner (variante stable par case). */
+  groundSprite(x: number, y: number): AssetName {
+    const sprites = GROUNDS[this.ground[this.idx(x, y)]].sprites as AssetName[];
+    return sprites[((x * 7 + y * 13) >>> 0) % sprites.length];
+  }
+}
+
+export function overlaps(r: Rect, tx: number, ty: number): boolean {
+  return tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h;
+}
+
+export function rectsOverlap(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** Cases qui bordent une empreinte (sans les coins). */
+export function perimeter(r: Rect): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i < r.w; i++) out.push([r.x + i, r.y + r.h], [r.x + i, r.y - 1]);
+  for (let i = 0; i < r.h; i++) out.push([r.x + r.w, r.y + i], [r.x - 1, r.y + i]);
+  return out;
 }

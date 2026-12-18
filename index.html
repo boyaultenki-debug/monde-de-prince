@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Monde de Prince</title>
-    <meta name="description" content="Un petit monde en pixel art qui grandit seulement pendant que je travaille." />
+    <meta name="description" content="Un petit monde en pixel art qui se construit seulement pendant que je travaille." />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -12,47 +12,91 @@
 
     <!-- Panneau principal -->
     <div id="hud">
-      <div class="hud-head">
-        <img id="tier-icon" alt="" />
-        <div>
-          <h1>MONDE DE PRINCE</h1>
-          <div id="tier-name"></div>
-        </div>
+      <h1>MONDE DE PRINCE</h1>
+      <div id="tier-label"></div>
+      <div class="stats">
+        <div id="time" title="Temps total de travail">0h00</div>
+        <div id="money" title="Argent">0 €</div>
       </div>
-      <div id="time">0h00</div>
-      <div id="stage"></div>
+      <div id="rates"></div>
+      <div id="task-label"></div>
       <div class="bar"><div id="fill"></div></div>
-      <div id="next"></div>
+      <div id="task-detail"></div>
       <div class="row">
         <button id="go" type="button">▶ Je travaille</button>
-        <button id="status-btn" type="button" title="Écran de statut">Statut</button>
       </div>
       <!-- Boutons de test : visibles seulement avec ?debug dans l'adresse -->
       <div id="debug" class="row small" hidden>
         <button id="dbg-plus" type="button">+1 h</button>
-        <button id="dbg-plus10" type="button">+10 h</button>
         <button id="dbg-speed" type="button">Vitesse x1</button>
         <button id="dbg-reset" type="button">Reset</button>
       </div>
     </div>
 
-    <!-- Zoom / recentrer -->
-    <div id="view-ctrl">
-      <button id="zoom-in" type="button" aria-label="Zoomer">+</button>
-      <button id="zoom-out" type="button" aria-label="Dézoomer">−</button>
-      <button id="zoom-fit" type="button" aria-label="Recentrer">⌂</button>
+    <!-- Les 5 cadres qui s'ouvrent avec « Je travaille » -->
+    <div id="work-menu" hidden>
+      <div class="work-title">Sur quoi tu travailles ?</div>
+      <div id="work-icons"></div>
     </div>
 
-    <!-- Écran de statut -->
-    <div id="status" hidden>
-      <div class="status-box">
-        <button id="status-close" type="button" aria-label="Fermer">✕</button>
-        <h2>Statut</h2>
-        <div id="status-body"></div>
+    <!-- Feuille de route (à droite, cachée sur écran étroit) -->
+    <div id="roadmap-panel">
+      <h2>Feuille de route</h2>
+      <ol id="roadmap"></ol>
+    </div>
+
+    <!-- Zoom / recentrer -->
+    <div id="view-ctrl">
+      <button id="zoom-in" type="button" aria-label="Zoomer" title="Zoomer">+</button>
+      <button id="zoom-out" type="button" aria-label="Dézoomer" title="Dézoomer">−</button>
+      <button id="zoom-fit" type="button" aria-label="Centrer" title="Centrer">⌂</button>
+    </div>
+
+    <!-- Barre pendant le placement -->
+    <div id="place-bar" class="top-bar" hidden>
+      <span id="place-text"></span>
+      <button id="place-cancel" type="button">Annuler</button>
+    </div>
+
+    <!-- Outil terrain -->
+    <div id="terrain-bar" hidden>
+      <div class="tb-head">
+        <span class="tb-title">Terrain</span>
+        <span id="terrain-hint"></span>
+        <button id="terrain-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <div class="tb-body">
+        <div class="tb-group">
+          <div class="tb-gtitle">Travaux</div>
+          <div id="terrain-works" class="tb-grid"></div>
+        </div>
+        <div class="tb-group tb-soils">
+          <div class="tb-gtitle">Sols <small>· matériaux payés à la validation</small></div>
+          <div id="terrain-soils" class="tb-grid"></div>
+        </div>
+      </div>
+      <div class="tb-foot">
+        <span class="seg">
+          <button id="shape-rect" type="button" class="on">▭ Rectangle</button>
+          <button id="shape-brush" type="button">✎ Pinceau</button>
+        </span>
+        <span id="terrain-cost"></span>
+        <button id="terrain-clear" type="button">Effacer</button>
+        <button id="terrain-go" type="button">Travailler sur la file</button>
+        <button id="terrain-ok" type="button" class="primary">Valider et travailler</button>
       </div>
     </div>
 
-    <!-- Petit message quand quelque chose se débloque -->
+    <!-- Modale générique (tâches, choix, parcelle, boutique, palier) -->
+    <div id="modal" class="modal" hidden>
+      <div class="box">
+        <button id="modal-close" type="button" aria-label="Fermer">✕</button>
+        <h2 id="modal-title"></h2>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Petit message -->
     <div id="toast" hidden></div>
 
     <script type="module" src="/src/main.ts"></script>

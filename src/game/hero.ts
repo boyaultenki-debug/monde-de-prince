@@ -1,10 +1,11 @@
-// Le héros et les animaux : ils marchent tout seuls d'un point à un autre.
-import type { AnimName } from '../assets';
-import { POIS, REST_SPOT, type Action } from '../data/stages';
-import { hasSprite } from '../render/sprites';
-import type { World } from './world';
+// Le héros : il marche jusqu'à l'endroit de sa tâche et joue l'animation qui va avec.
+// Quand le minuteur est arrêté, il retourne au camp.
+import { REACTION_SECONDS } from '../data/config';
+import { ANIMS, type AnimName, type SpriteRef } from '../data/sprites';
+import { frameIndex, hasSprite } from '../render/sprites';
+import type { Spot } from './site';
 
-/** Quelqu'un qui se déplace sur la grille (héros ou animal). */
+/** Quelqu'un qui se déplace sur la grille. */
 export class Walker {
   x: number;
   y: number;
@@ -15,8 +16,6 @@ export class Walker {
   /** vrai s'il va vers le haut de l'écran (on le voit de dos) */
   back = false;
   moving = false;
-  /** secondes avant de choisir une nouvelle destination */
-  wait = 0;
 
   constructor(x: number, y: number, public speed: number) {
     this.x = this.tx = x;
@@ -28,186 +27,147 @@ export class Walker {
     this.ty = y;
   }
 
-  /** Avance vers la destination. Renvoie vrai à l'instant où il arrive. */
-  step(dt: number): boolean {
+  /** Avance vers la destination. Renvoie vrai s'il est arrivé. */
+  step(dt: number, mul = 1): boolean {
     const dx = this.tx - this.x;
     const dy = this.ty - this.y;
     const d = Math.hypot(dx, dy);
-    if (d > 0.08) {
-      const sp = Math.min(this.speed * dt, d);
+    if (d > 0.04) {
+      const sp = Math.min(this.speed * mul * dt, d);
       this.x += (dx / d) * sp;
       this.y += (dy / d) * sp;
-      // à l'écran, gauche/droite dépend de (dx - dy), haut/bas de (dx + dy)
       this.flip = dx - dy < 0;
       this.back = dx + dy < 0;
       this.moving = true;
       return false;
     }
-    const arrived = this.moving;
+    this.x = this.tx;
+    this.y = this.ty;
     this.moving = false;
-    return arrived;
+    return true;
   }
 }
 
-type Mode = 'walk' | 'idle' | 'act' | 'rest' | 'cheer';
+/** Animations de travail. */
+export type WorkAnim = 'chop' | 'hammer' | 'dig' | 'barrow' | 'read' | 'laptop';
 
-/** Un endroit où aller, et ce qu'il y fait. */
-interface Target {
-  x: number;
-  y: number;
-  action: Action;
-  face?: 'left' | 'right';
+/** Ce que le héros doit faire maintenant : une animation, à une des places proposées. */
+export interface Work {
+  anim: WorkAnim;
+  spots: Spot[];
 }
 
-/** Animation jouée pour chaque action. */
-const ACTION_ANIM: Record<Action, AnimName> = {
-  idle: 'hero_idle_front',
+type Mode = 'rest' | 'walk' | WorkAnim | 'victory' | 'idea' | 'cheer';
+
+const ANIM_OF: Record<WorkAnim, AnimName> = {
   chop: 'hero_chop',
   hammer: 'hero_hammer',
-  dumbbell: 'hero_dumbbell',
+  dig: 'hero_dig',
+  barrow: 'hero_barrow',
+  read: 'hero_read',
   laptop: 'hero_laptop',
-  coffee: 'hero_coffee',
 };
 
 export class Hero extends Walker {
-  mode: Mode = 'idle';
-  action: Action = 'idle';
+  mode: Mode = 'rest';
   /** heure (ms) de début de l'animation en cours, pour la démarrer à la frame 1 */
   animStart = 0;
-  private cheerLeft = 0;
-  private current: Target | null = null;
+  private reacts: { mode: 'victory' | 'idea' | 'cheer'; left: number }[] = [];
+  private spot: Spot | null = null;
+  private lastFrame = -1;
 
-  constructor() {
-    super(REST_SPOT.x - 0.1, REST_SPOT.y - 0.4, 1.5);
+  constructor(private rest: { x: number; y: number }) {
+    super(rest.x, rest.y, 1.8);
   }
 
-  /** Le héros fête un nouveau palier pendant quelques secondes. */
-  cheer(seconds = 2.5) {
-    this.cheerLeft = seconds;
+  /** Petite réaction sur place (victoire, idée, fête de fin de palier). */
+  reaction(mode: 'victory' | 'idea' | 'cheer', seconds = REACTION_SECONDS) {
+    if (this.reacts.length < 3) this.reacts.push({ mode, left: seconds });
   }
 
-  /** À appeler quand on lance ou arrête le minuteur : il change tout de suite de but. */
-  replan() {
-    this.wait = 0;
+  get place(): Spot | null {
+    return this.spot;
   }
 
-  update(dt: number, nowMs: number, running: boolean, h: number, world: World) {
-    if (this.cheerLeft > 0) {
-      this.cheerLeft -= dt;
-      this.setMode('cheer', nowMs);
-      return;
+  /**
+   * Avance d'une image. `speedMul` = accélération du mode test (il marche plus vite).
+   * Renvoie l'animation de travail à l'image où l'outil touche (pour les effets).
+   */
+  update(dt: number, nowMs: number, work: Work | null, speedMul = 1): WorkAnim | null {
+    const r = this.reacts[0];
+    if (r) {
+      r.left -= dt;
+      this.setMode(r.mode, nowMs);
+      if (r.left <= 0) this.reacts.shift();
+      return null;
     }
-    if (this.step(dt)) {
-      // il vient d'arriver
-      this.wait = running ? 2.5 + Math.random() * 4 : 6;
-      if (this.current?.face) this.flip = this.current.face === 'left';
+
+    let target: Spot;
+    if (!work || !work.spots.length) {
+      this.spot = null;
+      target = { x: this.rest.x, y: this.rest.y, flip: false };
+    } else {
+      // on garde la même place tant qu'elle reste proposée
+      if (!this.spot || !work.spots.some((s) => s.x === this.spot!.x && s.y === this.spot!.y))
+        this.spot = work.spots[Math.floor(Math.random() * work.spots.length)];
+      target = this.spot;
     }
-    if (this.moving) {
+    this.goTo(target.x, target.y);
+
+    const arrived = this.step(dt, Math.min(12, Math.sqrt(speedMul)));
+    if (!arrived) {
       this.setMode('walk', nowMs);
-      return;
+      return null;
     }
-    if (!running) this.setMode('rest', nowMs);
-    else this.setMode(this.current && this.current.action !== 'idle' ? 'act' : 'idle', nowMs);
-    this.action = this.current?.action ?? 'idle';
+    this.flip = target.flip;
+    this.back = false;
+    this.setMode(work ? work.anim : 'rest', nowMs);
 
-    this.wait -= dt;
-    if (this.wait <= 0) {
-      this.wait = running ? 2.5 + Math.random() * 4 : 6;
-      this.pickTarget(running, h, world);
-    }
+    if (!work) return null;
+    const anim = ANIM_OF[work.anim];
+    const hit = (ANIMS[anim] as { hit?: number }).hit;
+    if (hit === undefined) return null;
+    const i = frameIndex(anim, nowMs, this.animStart);
+    const touched = i !== this.lastFrame && i === hit;
+    this.lastFrame = i;
+    return touched ? work.anim : null;
   }
 
   private setMode(m: Mode, nowMs: number) {
-    if (m !== this.mode) this.animStart = nowMs;
+    if (m !== this.mode) {
+      this.animStart = nowMs;
+      this.lastFrame = -1;
+    }
     this.mode = m;
   }
 
-  private pickTarget(running: boolean, h: number, world: World) {
-    if (!running) {
-      this.current = { x: REST_SPOT.x, y: REST_SPOT.y, action: 'coffee' };
-    } else {
-      const options = this.targets(h, world).filter((p) => p !== this.current);
-      this.current = options[Math.floor(Math.random() * options.length)] ?? this.current;
-    }
-    if (this.current) this.goTo(this.current.x, this.current.y);
+  /** Assis au bureau (le sprite contient la table) ? */
+  get atDesk(): boolean {
+    return this.mode === 'laptop';
   }
 
-  /** Les endroits où il peut aller travailler à ce moment de la partie. */
-  private targets(h: number, world: World): Target[] {
-    const list: Target[] = POIS.filter((p) => h >= p.from && (p.until === undefined || h < p.until));
-    // Couper du bois : un arbre au hasard au fond de la parcelle. Il se place juste devant
-    // (vers le centre de la parcelle), et regarde l'arbre, donc on le voit de dos.
-    const trees = world.farTrees(h);
-    if (trees.length) {
-      const t = trees[Math.floor(Math.random() * trees.length)];
-      const { lo, hi } = world.bounds(h);
-      const c = (lo + hi) / 2;
-      const d = Math.hypot(c - t.x, c - t.y) || 1;
-      const x = t.x + ((c - t.x) / d) * 0.9;
-      const y = t.y + ((c - t.y) / d) * 0.9;
-      const face = t.x - x - (t.y - y) < 0 ? 'left' : 'right';
-      list.push({ x, y, action: 'chop', face });
-    }
-    return list;
-  }
-
-  /** Animation à afficher maintenant (avec repli sur la vue de face si un sprite manque). */
-  anim(): AnimName {
+  /** Animation à afficher maintenant. Jamais de vue de dos pour travailler. */
+  anim(): SpriteRef {
     let a: AnimName;
     switch (this.mode) {
       case 'walk':
         a = this.back ? 'hero_walk_back' : 'hero_walk_front';
         break;
-      case 'idle':
-        a = this.back ? 'hero_idle_back' : 'hero_idle_front';
-        break;
-      case 'act':
-        a = ACTION_ANIM[this.action];
-        break;
       case 'rest':
-        a = 'hero_coffee';
+        a = 'hero_idle_front';
+        break;
+      case 'victory':
+        a = 'hero_victory';
+        break;
+      case 'idea':
+        a = 'hero_idea';
         break;
       case 'cheer':
         a = 'hero_cheer';
         break;
+      default:
+        a = ANIM_OF[this.mode];
     }
-    if (hasSprite(a)) return a;
-    if (this.mode === 'walk' && hasSprite('hero_walk_front')) return 'hero_walk_front';
-    return 'hero_idle_front';
-  }
-}
-
-/** Un animal de compagnie : le chien suit le héros, le chat traîne près de la maison. */
-export class Pet extends Walker {
-  constructor(
-    public kind: 'dog' | 'cat',
-    x: number,
-    y: number,
-  ) {
-    super(x, y, kind === 'dog' ? 1.9 : 1.2);
-  }
-
-  update(dt: number, running: boolean, hero: Hero) {
-    this.step(dt);
-    if (this.moving) return;
-    this.wait -= dt;
-    if (this.wait > 0) return;
-    this.wait = 2 + Math.random() * 4;
-    const r = () => Math.random() * 2 - 1;
-    if (!running) {
-      // il va dormir : le chien près du feu, le chat devant la maison
-      if (this.kind === 'dog') this.goTo(REST_SPOT.x + 1, REST_SPOT.y - 0.5);
-      else this.goTo(9.4, 7.6);
-    } else if (this.kind === 'dog') {
-      this.goTo(hero.tx + r() * 1.2, hero.ty + 0.6 + Math.random() * 0.8);
-    } else {
-      this.goTo(9.5 + r() * 1.5, 7.5 + r() * 1.5);
-    }
-  }
-
-  anim(running: boolean): AnimName {
-    if (this.moving) return this.kind === 'dog' ? 'dog_walk' : 'cat_walk';
-    if (!running) return this.kind === 'dog' ? 'dog_sleep' : 'cat_sleep';
-    return this.kind === 'dog' ? 'dog_idle' : 'cat_idle';
+    return hasSprite(a) ? a : 'hero_idle_front';
   }
 }

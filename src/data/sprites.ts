@@ -3,6 +3,8 @@
 //  Chaque nom pointe vers un fichier du dossier "pack pixel"
 //  (chemin relatif, sans ".png"). Pour ajouter un sprite :
 //  1. regarde le catalogue.png du dossier, 2. ajoute une ligne ici.
+//  Les planches p6 à p12 ont été traitées par outils/traiter_planche.py ;
+//  les sprites collés sur la planche ont été coupés par outils/separer_bande.py.
 // =============================================================
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -18,8 +20,22 @@ const p3 = (n: number) => `p3_interieur_business/s${pad3(n)}`;
 const p4 = (n: number) => `p4_persos_animations/s${pad3(n)}`;
 /** p5 : héros vue de dos + animations (déjà nommés) */
 const p5 = (name: string) => `p5_vue_de_dos_animations/${name}`;
+/** p6 : sols, eau, livraison, clôtures. sXXX_NN = morceau découpé par outils/separer_bande.py */
+const p6 = (n: string) => `p6_sols_eau_livraison/s${n}`;
+/** p7 : héros en action (creuser, brouette, lire, laptop, victoire, idée), bureaux, props de business */
+const p7 = (n: number) => `p7_perso_bureaux/s${pad3(n)}`;
+/** p8 : biomes plage, montagne, agricole */
+const p8 = (n: string) => `p8_biomes_plage_montagne_agricole/s${n}`;
+/** p9 : constructions (9 familles × 5 variantes) */
+const p9 = (n: number) => `p9_constructions/s${pad3(n)}`;
+/** p10 : biomes vignoble, désert, friche urbaine */
+const p10 = (n: string) => `p10_biomes_vignoble_desert_friche/s${n}`;
+/** p11 : plaisirs (coin feu, statues, fontaines, jardin, détente, jeux, luxe) */
+const p11 = (n: string) => `p11_plaisirs/s${n}`;
+/** p12 : sport */
+const p12 = (n: number) => `p12_sport/s${pad3(n)}`;
 
-export const ASSETS = {
+export const SPRITES = {
   // ---------- p1 ligne 1 : sols naturels ----------
   grass_1: p1(1, 1),
   grass_2: p1(1, 2),
@@ -527,16 +543,353 @@ export const ASSETS = {
   tile_sand: 'tuiles/ground_sand',
   tile_gravel: 'tuiles/ground_gravel',
   tile_paving: 'tuiles/ground_paving',
+
+  // =============================================================
+  //  p6 : sols (bande de 13 tuiles découpée), eau, livraison, clôtures
+  // =============================================================
+  ground_concrete: p6('001_01'),
+  ground_concrete_cracked: p6('001_02'),
+  ground_parquet: p6('001_03'),
+  ground_pavers_grey: p6('001_04'),
+  ground_pavers_red: p6('001_05'),
+  ground_gravel: p6('001_06'),
+  ground_tile_white: p6('001_07'),
+  ground_tile_black: p6('001_08'),
+  ground_grass_short: p6('001_09'), // étiquette "carrelno" sur la planche, mais c'est une herbe rase
+  ground_lawn: p6('001_10'),
+  ground_sand: p6('001_11'),
+  ground_soil: p6('001_12'),
+  ground_mud: p6('001_13'),
+  water_deep: p6('002'),
+  water_shallow: p6('003'),
+  shore_grass: p6('004'),
+  shore_dirt: p6('005'),
+  truck_flatbed: p6('006'),
+  truck_flatbed_car: p6('007'),
+  truck_flatbed_car_2: p6('008'), // même orientation que le 007 sur la planche
+  truck_cargo: p6('009'),
+  truck_cargo_ramp: p6('010'),
+  boat_trailer: p6('011'),
+  helipad: p6('012'),
+  pontoon_1: p6('013_01'),
+  pontoon_2: p6('013_02'),
+  pontoon_3: p6('013_03'),
+  buoy: p6('014'),
+  fence_x: p6('015'), // clôture le long de x (descend vers la droite de l'écran)
+  fence_y: p6('016'), // clôture le long de y (monte vers la droite de l'écran)
+  fence_corner: p6('017'),
+  gate_closed: p6('018'),
+  gate_open: p6('019'),
+  fence_post: p6('020'),
+  sign_for_sale: p6('021'),
+  sign_sold: p6('022'),
+  mailbox_red: p6('023'),
+
+  // =============================================================
+  //  p7 : héros en action (s001 = perso de référence, pas utilisé), bureaux, business
+  // =============================================================
+  hero_dig_1: p7(2),
+  hero_dig_2: p7(3),
+  hero_dig_3: p7(4),
+  hero_dig_4: p7(5),
+  hero_barrow_1: p7(6),
+  hero_barrow_2: p7(7),
+  hero_barrow_3: p7(8),
+  hero_barrow_4: p7(9),
+  hero_read_1: p7(10), // assis sur sa chaise, livre ouvert
+  hero_read_2: p7(11),
+  hero_laptop_desk_1: p7(12), // assis à son petit bureau (le bureau est dans l'image)
+  hero_laptop_desk_2: p7(13),
+  hero_laptop_desk_3: p7(14),
+  hero_victory_1: p7(15),
+  hero_victory_2: p7(16),
+  hero_idea_1: p7(17),
+  hero_idea_2: p7(18),
+  desk_camp: p7(19), // table de camping pliante + laptop
+  desk_g1: p7(20),
+  desk_g2: p7(21),
+  desk_2screens: p7(22),
+  desk_3screens: p7(23),
+  shelf_books: p7(24),
+  whiteboard_stand: p7(25),
+  printer_office: p7(26),
+  clothes_rack: p7(27),
+  parcels_pile: p7(28),
+  boxes_pile: p7(29),
+  camera_tripod: p7(30),
+  ring_light: p7(31),
+  server_tower: p7(32),
+  cash_register: p7(33),
+  shop_sign: p7(34),
+
+  // ---------- icônes de l'interface (planche "Icônes pixel art en cadres") ----------
+  icon_money: 'ui_icones/billet',
+  icon_heart: 'ui_icones/coeur',
+  icon_dumbbell: 'ui_icones/haltere',
+  icon_hammer: 'ui_icones/marteau',
+  icon_shovel: 'ui_icones/pelle',
+  icon_t_clear: 'ui_icones/terrain_clear',
+  icon_t_dig: 'ui_icones/terrain_dig',
+  icon_t_fill: 'ui_icones/terrain_fill',
+  icon_t_concrete: 'ui_icones/terrain_concrete',
+  icon_t_parquet: 'ui_icones/terrain_parquet',
+  icon_t_pavers_grey: 'ui_icones/terrain_pavers_grey',
+  icon_t_pavers_red: 'ui_icones/terrain_pavers_red',
+  icon_t_gravel: 'ui_icones/terrain_gravel',
+  icon_t_tile_white: 'ui_icones/terrain_tile_white',
+  icon_t_tile_black: 'ui_icones/terrain_tile_black',
+  icon_t_lawn: 'ui_icones/terrain_lawn',
+  icon_t_sand: 'ui_icones/terrain_sand',
+  icon_t_plowed: 'ui_icones/terrain_plowed',
+
+  // =============================================================
+  //  p8 : plage (s001, s017, s035 = étiquettes de texte, pas utilisées)
+  // =============================================================
+  beach_sand: p8('002_01'),
+  beach_wet: p8('002_02'),
+  beach_grass: p8('002_03'),
+  beach_pebbles: p8('002_04'),
+  palm_straight: p8('003'),
+  palm_bent: p8('004'),
+  beach_umbrella: p8('005'),
+  deck_chair: p8('006'),
+  beach_rocks: p8('007'),
+  shell: p8('008'),
+  conch: p8('009'),
+  fishing_net: p8('010'),
+  boat_beached: p8('011'),
+  rock_mossy_big: p8('012'),
+  rock_grey_big: p8('013'),
+  lighthouse: p8('014'),
+  jetty: p8('015'),
+  rowboat: p8('016'),
+  // montagne : 4 blocs de roche (pas des sols plats : utilisés comme gros rochers)
+  mountain_block: p8('018'),
+  mountain_block_snow: p8('019'),
+  mountain_block_snowy: p8('020'),
+  mountain_scree: p8('021'),
+  pine_snow_small: p8('022'),
+  pine_snow: p8('023'),
+  pine_mountain: p8('024'),
+  boulder_mountain: p8('025'),
+  boulder_snow: p8('026'),
+  cairn: p8('027'),
+  log_snow: p8('028'),
+  log_big: p8('029'),
+  chalet_snow: p8('030'),
+  signpost: p8('031'),
+  cliff_snow: p8('032'),
+  fence_mountain: p8('033'),
+  hut_mountain: p8('034'),
+  // agricole
+  ground_plowed: p8('036_01'),
+  farm_crops: p8('036_02'),
+  farm_wheat: p8('036_03'),
+  farm_grass: p8('036_04'),
+  haystack: p8('037'),
+  hay_bale: p8('038'),
+  barn: p8('039'),
+  silo: p8('040'),
+  tractor: p8('041'),
+  trough: p8('042'),
+  scarecrow: p8('043'),
+  fence_farm: p8('044'),
+
+  // =============================================================
+  //  p9 : constructions (s021, s032, s038, s044, s045 = étiquettes)
+  // =============================================================
+  garage_1: p9(1),
+  garage_2: p9(2),
+  garage_3: p9(3),
+  garage_4: p9(4),
+  garage_5: p9(5),
+  carport_1: p9(6),
+  carport_2: p9(7),
+  carport_3: p9(8),
+  carport_4: p9(9),
+  carport_5: p9(10),
+  workshop_1: p9(11),
+  workshop_2: p9(12),
+  workshop_3: p9(13),
+  workshop_4: p9(14),
+  workshop_5: p9(15),
+  greenhouse_1: p9(16),
+  greenhouse_2: p9(17),
+  greenhouse_3: p9(18),
+  greenhouse_4: p9(19),
+  greenhouse_5: p9(20),
+  garden_shed_1: p9(22),
+  garden_shed_2: p9(23),
+  garden_shed_3: p9(24),
+  garden_shed_4: p9(25),
+  garden_shed_5: p9(26),
+  lux_garage_1: p9(27),
+  lux_garage_2: p9(28),
+  lux_garage_3: p9(29),
+  lux_garage_4: p9(30),
+  lux_garage_5: p9(31),
+  hangar_1: p9(33),
+  hangar_2: p9(34),
+  hangar_3: p9(35),
+  hangar_4: p9(36),
+  hangar_5: p9(37),
+  pontoon_cabin_1: p9(39),
+  pontoon_cabin_2: p9(40),
+  pontoon_cabin_3: p9(41),
+  pontoon_cabin_4: p9(42),
+  pontoon_cabin_5: p9(43),
+  beach_pavilion_1: p9(46),
+  beach_pavilion_2: p9(47),
+  beach_pavilion_3: p9(48),
+  beach_pavilion_4: p9(49),
+  beach_pavilion_5: p9(50),
+
+  // =============================================================
+  //  p10 : vignoble (s001 = étiquette)
+  // =============================================================
+  vine_soil: p10('002_01'),
+  vine_rows: p10('002_02'),
+  vine_sand: p10('002_03'),
+  vine_cobble: p10('002_04'),
+  vine_trellis: p10('003'),
+  wine_barrel: p10('004'),
+  cypress: p10('005'),
+  vine_cottage_small: p10('006'),
+  stone_wall_low: p10('007'),
+  wine_press: p10('008'),
+  grape_crate: p10('009'),
+  olive_tree: p10('010'),
+  stone_wall_vine: p10('011'),
+  vine_cottage: p10('012'),
+  well_roofed: p10('013'),
+  // désert
+  desert_sand: p10('014'),
+  desert_red: p10('015'),
+  desert_cracked: p10('016'),
+  desert_red_slabs: p10('017'),
+  cactus_big: p10('018'),
+  cactus_mid: p10('019'),
+  cactus_small: p10('020'),
+  desert_rock: p10('021'),
+  rock_arch: p10('022'),
+  skeleton: p10('023'),
+  dry_bush: p10('024'),
+  desert_well: p10('025'),
+  ruins: p10('026'),
+  eagle_rock: p10('027'),
+  adobe_house: p10('028'),
+  // friche urbaine
+  asphalt: p10('029_01'),
+  concrete_slabs: p10('029_02'),
+  concrete_weeds: p10('029_03'),
+  asphalt_puddle: p10('029_04'),
+  containers: p10('030'),
+  squat_house: p10('031'),
+  pallets: p10('032'),
+  graffiti_wall: p10('033'),
+  street_lamp: p10('034'),
+  rusty_car: p10('035'),
+  tires: p10('036'),
+  chain_fence: p10('037'),
+  jersey_barrier: p10('038'),
+  dumpster_green: p10('039'),
+  oil_drum: p10('040'),
+  road_barrier: p10('041'),
+
+  // =============================================================
+  //  p11 : plaisirs (s011 et s013 étaient collés : découpés)
+  // =============================================================
+  firepit_ring: p11('001'),
+  hammock_posts: p11('002'),
+  bbq_kettle: p11('003'),
+  picnic_table: p11('004'),
+  statue_marble: p11('005'),
+  statue_thinker: p11('006'),
+  statue_horse: p11('007'),
+  fountain_round: p11('008'),
+  fountain_tiered: p11('009'),
+  koi_pond: p11('010'),
+  pergola: p11('011_01'),
+  zen_garden: p11('011_02'),
+  kiosk: p11('012'),
+  home_cinema_outdoor: p11('013_01'),
+  tiki_bar: p11('013_02'),
+  mini_golf: p11('013_03'),
+  foosball: p11('014'),
+  arcade: p11('015'),
+  billiards: p11('016'),
+  lantern: p11('017'),
+  arch_gold: p11('018'),
+  globe_lamp: p11('019'),
+
+  // =============================================================
+  //  p12 : sport (s007 = étiquette)
+  // =============================================================
+  parallettes: p12(1),
+  pullup_bar_outdoor: p12(2),
+  gym_rings: p12(3),
+  basketball_half: p12(4),
+  boxing_ring: p12(5),
+  ping_pong: p12(6),
+  tennis_court: p12(8),
+  padel_court: p12(9),
+  climbing_wall: p12(10),
+  kart_track: p12(11),
+  mini_circuit: p12(12),
+  treadmill: p12(13),
+  mini_football: p12(14),
+  fight_cage: p12(15),
+  glass_gym: p12(16),
 } satisfies Record<string, string>;
 
-export type AssetName = keyof typeof ASSETS;
+export type AssetName = keyof typeof SPRITES;
+
+// =============================================================
+//  MORCEAUX : certaines images du pack contiennent 2 objets.
+//  On les sépare au chargement (composantes connexes de l'alpha),
+//  de gauche à droite : 0 = celui de gauche, 1 = celui de droite.
+// =============================================================
+export const PARTS = {
+  house_pavilion: ['houses_pair', 0],
+  house_modern_2: ['houses_pair', 1],
+  pool_small: ['pools_pair', 0],
+  pool_large: ['pools_pair', 1],
+  van_orange: ['vans_pair', 0],
+  van_grey: ['vans_pair', 1],
+  sedan_green: ['cars_sedan_pair', 0],
+  sedan_white: ['cars_sedan_pair', 1],
+} as const satisfies Record<string, readonly [AssetName, number]>;
+
+export type PartName = keyof typeof PARTS;
+
+/** Image fixe : un fichier du pack ou un morceau découpé. */
+export type ImageName = AssetName | PartName;
+
+/**
+ * Frames de travail du héros (de face) : la caisse, la souche ou la bûche
+ * dessinées avec lui sont effacées au chargement.
+ */
+export const PROP_FRAMES: AssetName[] = [
+  'hero_hammer_crate_1',
+  'hero_hammer_up',
+  'hero_hammer_crate_2',
+  'hero_chop_stump_1',
+  'hero_chop_swing',
+  'hero_axe_rest',
+  'hero_chop_stump_2',
+];
+
+/** Frames retournées au chargement (s009 frappe vers la gauche, les autres vers la droite). */
+export const MIRRORED_FRAMES: AssetName[] = ['hero_hammer_crate_2'];
 
 // =============================================================
 //  ANIMATIONS : une liste de frames + la durée d'une frame (ms)
 // =============================================================
 export interface Anim {
-  frames: AssetName[];
+  frames: ImageName[];
   ms: number;
+  /** index de la frame où l'outil touche (étincelles, copeaux) */
+  hit?: number;
 }
 
 export const ANIMS = {
@@ -549,28 +902,25 @@ export const ANIMS = {
     frames: ['hero_walk_front_1', 'hero_walk_front_2', 'hero_walk_front_3', 'hero_walk_front_4'],
     ms: 130,
   },
-  hero_idle_back: { frames: ['hero_idle_back_1', 'hero_idle_back_2'], ms: 600 },
   hero_walk_back: {
     frames: ['hero_walk_back_1', 'hero_walk_back_2', 'hero_walk_back_3', 'hero_walk_back_4', 'hero_walk_back_5'],
     ms: 130,
   },
-  hero_chop: { frames: ['hero_chop_back_2', 'hero_chop_back_3'], ms: 380 },
-  hero_hammer: { frames: ['hero_hammer_back_3', 'hero_hammer_back_1'], ms: 320 },
-  hero_dumbbell: { frames: ['hero_dumbbell_1', 'hero_dumbbell_2', 'hero_dumbbell_3', 'hero_dumbbell_2'], ms: 350 },
-  hero_laptop: { frames: ['hero_laptop_1', 'hero_laptop_2'], ms: 500 },
-  hero_coffee: { frames: ['hero_coffee_1', 'hero_coffee_2'], ms: 900 },
+  // martelage (p4 s007–s009) : lever, avancer, frapper
+  hero_hammer: { frames: ['hero_hammer_up', 'hero_hammer_crate_1', 'hero_hammer_crate_2'], ms: 190, hit: 2 },
+  // coupe (p4 s010–s013) : élan en bas, hache levée, frappe, retour
+  hero_chop: { frames: ['hero_chop_swing', 'hero_chop_stump_1', 'hero_chop_stump_2', 'hero_axe_rest'], ms: 210, hit: 2 },
   hero_cheer: { frames: ['hero_cheer_1', 'hero_cheer_2'], ms: 250 },
-
-  // Animaux (regardent vers la droite)
-  dog_walk: { frames: ['dog_walk_1', 'dog_walk_2', 'dog_walk_3', 'dog_walk_4'], ms: 120 },
-  dog_idle: { frames: ['dog_walk_1'], ms: 1000 },
-  dog_sleep: { frames: ['dog_sleep'], ms: 1000 },
-  cat_walk: { frames: ['cat_walk_1', 'cat_walk_2', 'cat_walk_3', 'cat_walk_4'], ms: 140 },
-  cat_idle: { frames: ['cat_sit_1', 'cat_sit_2'], ms: 1200 },
-  cat_sleep: { frames: ['cat_sleep'], ms: 1000 },
+  // p7 : terrain, bureau, réactions
+  hero_dig: { frames: ['hero_dig_1', 'hero_dig_2', 'hero_dig_3', 'hero_dig_4'], ms: 220, hit: 2 },
+  hero_barrow: { frames: ['hero_barrow_1', 'hero_barrow_2', 'hero_barrow_3', 'hero_barrow_4'], ms: 160 },
+  hero_read: { frames: ['hero_read_1', 'hero_read_2'], ms: 900 },
+  hero_laptop: { frames: ['hero_laptop_desk_1', 'hero_laptop_desk_2', 'hero_laptop_desk_3'], ms: 260 },
+  hero_victory: { frames: ['hero_victory_1', 'hero_victory_2'], ms: 260 },
+  hero_idea: { frames: ['hero_idea_1', 'hero_idea_2'], ms: 400 },
 } satisfies Record<string, Anim>;
 
 export type AnimName = keyof typeof ANIMS;
 
 /** Un objet du monde affiche soit une image fixe, soit une animation. */
-export type SpriteRef = AssetName | AnimName;
+export type SpriteRef = ImageName | AnimName;
