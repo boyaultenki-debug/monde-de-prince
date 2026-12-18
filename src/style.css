@@ -1,0 +1,295 @@
+:root {
+  --bg: #1c2a22;
+  --panel: rgba(16, 21, 26, 0.92);
+  --line: #3a4651;
+  --ink: #f1ead8;
+  --gold: #f2c14e;
+  --mut: #9fb0a4;
+  --green: #2e7d4f;
+  --red: #9b3b3b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  overflow: hidden;
+}
+
+/* Le canvas couvre tout l'écran. touch-action:none = on gère nous-mêmes le doigt. */
+#world {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  display: block;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+}
+#world.dragging {
+  cursor: grabbing;
+}
+
+button {
+  font: inherit;
+  font-size: 13px;
+  border: 2px solid var(--line);
+  background: #202a33;
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 7px 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:hover {
+  border-color: var(--gold);
+}
+button:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* ---------- panneau principal ---------- */
+#hud {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  width: min(320px, calc(100vw - 24px));
+  background: var(--panel);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.hud-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#tier-icon {
+  width: 47px;
+  height: 35px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#tier-icon:not([src]) {
+  visibility: hidden;
+}
+#hud h1 {
+  font-size: 14px;
+  margin: 0;
+  color: var(--gold);
+  letter-spacing: 0.5px;
+}
+#tier-name {
+  font-size: 12px;
+  color: var(--mut);
+}
+#time {
+  font-size: 30px;
+  font-weight: 700;
+  margin: 6px 0 2px;
+  font-variant-numeric: tabular-nums;
+}
+#stage {
+  font-size: 13px;
+  min-height: 18px;
+}
+.bar {
+  height: 10px;
+  background: #2a343d;
+  border-radius: 5px;
+  margin: 8px 0 4px;
+  overflow: hidden;
+}
+.bar > div {
+  height: 100%;
+  width: 0;
+  background: var(--gold);
+}
+#next {
+  font-size: 11px;
+  color: var(--mut);
+  min-height: 28px;
+}
+.row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+#go {
+  flex: 1;
+  background: var(--green);
+  border-color: #46a56e;
+  font-weight: 700;
+  font-size: 15px;
+}
+#go.on {
+  background: var(--red);
+  border-color: #c85a5a;
+}
+.small button {
+  font-size: 11px;
+  padding: 5px 7px;
+  color: var(--mut);
+}
+
+/* ---------- zoom ---------- */
+#view-ctrl {
+  position: fixed;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#view-ctrl button {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  font-size: 18px;
+  background: var(--panel);
+}
+
+/* ---------- écran de statut ---------- */
+#status {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 12, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+#status[hidden] {
+  display: none;
+}
+.status-box {
+  position: relative;
+  width: min(460px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  background: #10151a;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+.status-box h2 {
+  margin: 0 0 12px;
+  color: var(--gold);
+  font-size: 18px;
+}
+#status-close {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  padding: 4px 9px;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+.stat-grid dt {
+  color: var(--mut);
+}
+.stat-grid dd {
+  margin: 0;
+}
+.milestones {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+.milestones li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 0;
+  border-top: 1px solid #222b33;
+}
+.milestones img {
+  width: 32px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.milestones .done {
+  color: var(--mut);
+}
+.milestones .current {
+  color: var(--gold);
+  font-weight: 700;
+}
+.milestones .h {
+  margin-left: auto;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.upcoming {
+  font-size: 12px;
+  color: var(--mut);
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+/* ---------- message de déblocage ---------- */
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  background: var(--panel);
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* ---------- téléphone : panneau en bas, plus compact ---------- */
+@media (max-width: 600px) {
+  #hud {
+    top: auto;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 10px;
+    width: calc(100vw - 20px);
+    padding: 10px;
+  }
+  #time {
+    font-size: 24px;
+  }
+  #next {
+    min-height: 0;
+  }
+  #toast {
+    bottom: auto;
+    top: 12px;
+  }
+  #view-ctrl button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

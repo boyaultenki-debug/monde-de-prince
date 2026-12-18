@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Monde de Prince</title>
+    <meta name="description" content="Un petit monde en pixel art qui grandit seulement pendant que je travaille." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+
+    <!-- Panneau principal -->
+    <div id="hud">
+      <div class="hud-head">
+        <img id="tier-icon" alt="" />
+        <div>
+          <h1>MONDE DE PRINCE</h1>
+          <div id="tier-name"></div>
+        </div>
+      </div>
+      <div id="time">0h00</div>
+      <div id="stage"></div>
+      <div class="bar"><div id="fill"></div></div>
+      <div id="next"></div>
+      <div class="row">
+        <button id="go" type="button">▶ Je travaille</button>
+        <button id="status-btn" type="button" title="Écran de statut">Statut</button>
+      </div>
+      <!-- Boutons de test : visibles seulement avec ?debug dans l'adresse -->
+      <div id="debug" class="row small" hidden>
+        <button id="dbg-plus" type="button">+1 h</button>
+        <button id="dbg-plus10" type="button">+10 h</button>
+        <button id="dbg-speed" type="button">Vitesse x1</button>
+        <button id="dbg-reset" type="button">Reset</button>
+      </div>
+    </div>
+
+    <!-- Zoom / recentrer -->
+    <div id="view-ctrl">
+      <button id="zoom-in" type="button" aria-label="Zoomer">+</button>
+      <button id="zoom-out" type="button" aria-label="Dézoomer">−</button>
+      <button id="zoom-fit" type="button" aria-label="Recentrer">⌂</button>
+    </div>
+
+    <!-- Écran de statut -->
+    <div id="status" hidden>
+      <div class="status-box">
+        <button id="status-close" type="button" aria-label="Fermer">✕</button>
+        <h2>Statut</h2>
+        <div id="status-body"></div>
+      </div>
+    </div>
+
+    <!-- Petit message quand quelque chose se débloque -->
+    <div id="toast" hidden></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
