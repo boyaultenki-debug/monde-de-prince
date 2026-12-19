@@ -153,15 +153,17 @@ export class Hud {
   // ---------------------------------------------------------
   //  Modale générique
   // ---------------------------------------------------------
-  private openModal(title: string, render: (body: HTMLElement) => void) {
+  /** live = la modale se redessine quand la partie change (pas pour un formulaire). */
+  openModal(title: string, render: (body: HTMLElement) => void, live = true) {
     setText($('modal-title'), title);
-    this.modalRender = () => {
+    const draw = () => {
       const body = $('modal-body');
       body.innerHTML = '';
       render(body);
     };
+    this.modalRender = live ? draw : null;
     this.modalKey = '';
-    this.modalRender();
+    draw();
     $('modal').hidden = false;
   }
 

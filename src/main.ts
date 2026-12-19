@@ -9,7 +9,9 @@ import { TIERS } from './data/tiers';
 import { Deliveries } from './game/delivery';
 import { Hero, type Work, type WorkAnim } from './game/hero';
 import { CHOP_PART, pileSpot, sliceState, tileSpot, workSpots, type Spot } from './game/site';
-import { Game, type JobAction, type Placed, type Task } from './game/state';
+import { Game, isSave, KEY, type JobAction, type Placed, type Task } from './game/state';
+import { CLOUD } from './data/config';
+import { Cloud, within } from './net/cloud';
 import { N, World, type Decor } from './game/world';
 import { drawWorld, itemTop, toolPoint, type PlacedView, type Scene } from './render/draw';
 import { burst, chips, sparks, updateFx } from './render/fx';
@@ -21,12 +23,35 @@ import { fmtEur, fmtHours, Hud, type PickKind } from './ui/hud';
 
 const $ = (id: string) => document.getElementById(id)!;
 
+/** Heures de la partie gardée dans ce navigateur (0 s'il n'y en a pas). */
+function localHours(): number {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    return isSave(d) ? d.total : 0;
+  } catch {
+    return 0;
+  }
+}
+
 async function start() {
   const missing = await loadSprites();
   if (missing.length) console.warn('Sprites introuvables :', missing);
 
   const canvas = document.getElementById('world') as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
+
+  // compte en ligne : si le serveur a une partie plus avancée que ce navigateur, on la prend
+  // AVANT de créer la partie (au plus 4 s d'attente, sinon on joue en local)
+  const cloud = new Cloud();
+  await within(cloud.init(), 3000);
+  if (cloud.signedIn) {
+    try {
+      const remote = await within(cloud.pull(), 4000);
+      if (remote && isSave(remote.data) && remote.hours > localHours()) localStorage.setItem(KEY, JSON.stringify(remote.data));
+    } catch {
+      // pas de réseau : on joue avec la copie du navigateur, l'envoi se fera plus tard
+    }
+  }
 
   const world = new World();
   const game = new Game(world);
@@ -154,8 +179,10 @@ async function start() {
       if (!game.task) return hud.toast("Choisis d'abord une tâche.");
       game.addWork(sec);
     },
-    debugReset: () => {
+    debugReset: async () => {
       game.reset();
+      game.lock();
+      if (cloud.signedIn) await within(cloud.push(game.s, 0, true).catch(() => false), 4000);
       location.reload();
     },
   });
@@ -385,6 +412,164 @@ async function start() {
   const saveNow = () => game.tick();
   document.addEventListener('visibilitychange', saveNow);
   addEventListener('pagehide', saveNow);
+
+  // ---------- sauvegarde en ligne ----------
+  let pushedAt = 0;
+  let pushing = false;
+  /** Envoie la partie si elle a changé. Si le serveur en a une plus avancée : on la reprend. */
+  const sync = async (force = false) => {
+    if (!cloud.signedIn || pushing || (!force && game.s.at === pushedAt)) return;
+    pushing = true;
+    game.save();
+    const at = game.s.at;
+    try {
+      const ok = await cloud.push(game.s, game.s.total);
+      if (ok) pushedAt = at;
+      else await adoptRemote();
+    } catch {
+      // réessai au prochain tour
+    } finally {
+      pushing = false;
+      renderCloud();
+    }
+  };
+  /** Remplace la partie de ce navigateur par celle du serveur (plus avancée) et recharge. */
+  const adoptRemote = async () => {
+    const r = await cloud.pull();
+    if (!r || !isSave(r.data) || r.hours <= game.s.total) return;
+    game.lock();
+    localStorage.setItem(KEY, JSON.stringify(r.data));
+    hud.toast('Une partie plus avancée était en ligne : je la charge.', 3000);
+    setTimeout(() => location.reload(), 1200);
+  };
+  setInterval(() => sync(), CLOUD.every * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') sync();
+  });
+  cloud.onChange = () => renderCloud();
+
+  function renderCloud() {
+    const b = $('cloud');
+    b.classList.toggle('on', cloud.signedIn && !cloud.error);
+    b.classList.toggle('err', cloud.signedIn && !!cloud.error);
+    if (!cloud.signedIn) b.textContent = '☁ Se connecter pour sauvegarder en ligne';
+    else if (cloud.error) b.textContent = `☁ ${cloud.email} · hors ligne, réessai bientôt`;
+    else b.textContent = `☁ ${cloud.email} · ${cloud.lastSync ? `sauvegardé à ${new Date(cloud.lastSync).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'connecté'}`;
+  }
+  renderCloud();
+  if (cloud.signedIn) sync(true);
+
+  $('cloud').onclick = () => openAccount();
+  function openAccount() {
+    hud.openModal('Compte et sauvegarde', (body) => {
+      const box = document.createElement('div');
+      box.className = 'account';
+      const msg = document.createElement('div');
+      msg.className = 'msg';
+      const btn = (text: string, fn: () => void, primary = false) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text;
+        if (primary) b.className = 'primary';
+        b.onclick = fn;
+        return b;
+      };
+      if (cloud.signedIn) {
+        const p = document.createElement('p');
+        p.className = 'sub';
+        p.textContent = `Connecté : ${cloud.email}. Ta partie est envoyée toutes les ${CLOUD.every} s et quand tu quittes la page. Sur un autre appareil, connecte-toi avec le même compte pour la retrouver.`;
+        box.append(
+          p,
+          btn('Sauvegarder maintenant', async () => {
+            await sync(true);
+            msg.className = cloud.error ? 'msg' : 'msg ok';
+            msg.textContent = cloud.error ? `Échec : ${cloud.error}` : 'Sauvegardé en ligne.';
+          }, true),
+          btn('Se déconnecter', async () => {
+            await sync(true);
+            await cloud.signOut();
+            hud.closeModal();
+            renderCloud();
+          }),
+        );
+      } else {
+        const p = document.createElement('p');
+        p.className = 'sub';
+        p.textContent = 'Avec un compte, ta partie est gardée en ligne : tu la retrouves sur n’importe quel navigateur ou appareil.';
+        const email = document.createElement('input');
+        email.type = 'email';
+        email.placeholder = 'E-mail';
+        email.autocomplete = 'email';
+        const pw = document.createElement('input');
+        pw.type = 'password';
+        pw.placeholder = 'Mot de passe (6 caractères minimum)';
+        pw.autocomplete = 'current-password';
+        const after = async () => {
+          // première connexion : on garde la partie la plus avancée (serveur ou navigateur)
+          const r = await cloud.pull().catch(() => null);
+          if (r && isSave(r.data) && r.hours > game.s.total) return adoptRemote();
+          await sync(true);
+          hud.closeModal();
+          hud.toast('Connecté : ta partie est sauvegardée en ligne.', 3500);
+        };
+        const go = (signup: boolean) => async () => {
+          msg.className = 'msg';
+          msg.textContent = '…';
+          const e = await (signup ? cloud.signUp(email.value.trim(), pw.value) : cloud.signIn(email.value.trim(), pw.value));
+          if (e === 'confirm') {
+            msg.className = 'msg ok';
+            msg.textContent = 'Compte créé. Clique sur le lien reçu par e-mail pour le confirmer, puis reviens ici et connecte-toi.';
+          } else if (e) msg.textContent = e;
+          else await after();
+        };
+        pw.onkeydown = (ev) => {
+          if (ev.key === 'Enter') go(false)();
+        };
+        const row = document.createElement('div');
+        row.className = 'row';
+        row.append(btn('Se connecter', go(false), true), btn('Créer un compte', go(true)));
+        box.append(p, email, pw, row);
+        setTimeout(() => email.focus(), 50);
+      }
+      box.append(msg);
+      // copie de secours dans un fichier
+      const h = document.createElement('h3');
+      h.textContent = 'Fichier de sauvegarde';
+      const row2 = document.createElement('div');
+      row2.className = 'row';
+      row2.append(
+        btn('Exporter', () => {
+          game.save();
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([JSON.stringify(game.s)], { type: 'application/json' }));
+          a.download = `monde-de-prince-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+        }),
+        btn('Importer…', () => {
+          const f = document.createElement('input');
+          f.type = 'file';
+          f.accept = '.json,application/json';
+          f.onchange = async () => {
+            try {
+              const d = JSON.parse(await f.files![0].text());
+              if (!isSave(d)) throw new Error();
+              if (!confirm('Remplacer la partie actuelle par celle du fichier ?')) return;
+              game.lock();
+              localStorage.setItem(KEY, JSON.stringify(d));
+              if (cloud.signedIn) await within(cloud.push(d, d.total, true).catch(() => false), 4000);
+              location.reload();
+            } catch {
+              msg.className = 'msg';
+              msg.textContent = 'Ce fichier n’est pas une sauvegarde de Monde de Prince.';
+            }
+          };
+          f.click();
+        }),
+      );
+      box.append(h, row2);
+      body.append(box);
+    }, false);
+  }
 
   // ---------- ce que fait le héros ----------
   const SOFT: GroundId[] = ['lawn', 'sand', 'gravel', 'plowed', 'concrete'];

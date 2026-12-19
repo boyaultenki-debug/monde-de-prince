@@ -13,7 +13,7 @@ import { CLEAR_HOURS, DIG_HOURS, FILL_HOURS, FILLED_GROUND, GROUNDS, MIN_WATER_F
 import { SLOT_KEYS, TIERS, type SlotKey } from '../data/tiers';
 import { overlaps, rectsOverlap, type Rect, type World } from './world';
 
-const KEY = 'monde-prince-v3';
+export const KEY = 'monde-prince-v3';
 /** Au-delà de cet écart sans nouvelles de la page, le minuteur s'arrête (veille, onglet fermé). */
 export const MAX_GAP_MS = 15 * 60 * 1000;
 
@@ -126,6 +126,12 @@ function fresh(now: number): Save {
     running: false,
     at: now,
   };
+}
+
+/** Une sauvegarde lue ailleurs (serveur, fichier) a-t-elle la bonne forme ? */
+export function isSave(d: unknown): boolean {
+  const x = d as Save | null;
+  return !!x && x.v === 1 && typeof x.money === 'number' && typeof x.total === 'number' && Array.isArray(x.tiers);
 }
 
 /** Lit la sauvegarde. Si elle est absente, abîmée ou d'une autre version : partie neuve (sans planter). */
@@ -666,7 +672,14 @@ export class Game {
     return worked.length ? worked.reduce((a, b) => a + b, 0) / worked.length : 0;
   }
 
+  /** Plus aucune écriture locale (on va recharger la page avec une autre sauvegarde). */
+  lock() {
+    this.locked = true;
+  }
+  private locked = false;
+
   save(now = Date.now()) {
+    if (this.locked) return;
     this.s.running = this.since !== null;
     this.s.at = now;
     try {

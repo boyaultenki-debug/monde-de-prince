@@ -26,3 +26,15 @@ export const TRUCK_PX = 112;
 
 /** Durée (s) de l'animation victoire / idée. */
 export const REACTION_SECONDS = 2.2;
+
+/**
+ * Comptes et sauvegarde en ligne (Supabase, projet « prospecteur », table monde_prince_saves).
+ * La clé « publishable » est faite pour être dans le navigateur : chaque compte ne peut lire
+ * et écrire que sa propre partie (règles RLS côté serveur).
+ */
+export const CLOUD = {
+  url: 'https://rfkwheanpdmftsvditbi.supabase.co',
+  key: 'sb_publishable_nM7LtjIboM71F6cmxsZUyg_tLwgX7V4',
+  /** envoi automatique toutes les N secondes (si la partie a changé) */
+  every: 30,
+};

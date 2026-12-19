@@ -158,6 +158,49 @@ button:focus-visible {
   color: var(--mut);
 }
 
+#cloud {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: var(--mut);
+  background: none;
+  text-align: left;
+}
+#cloud.on {
+  color: #8fd6a6;
+}
+#cloud.err {
+  color: #f0a08a;
+}
+.account {
+  display: grid;
+  gap: 8px;
+  max-width: 380px;
+}
+.account input {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 2px solid var(--line);
+  background: #18212a;
+  color: var(--ink);
+}
+.account input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.account .msg {
+  font-size: 12px;
+  color: #f0a08a;
+  min-height: 16px;
+}
+.account .msg.ok {
+  color: #8fd6a6;
+}
+
 /* ---------- feuille de route (droite) ---------- */
 #roadmap-panel {
   position: fixed;
