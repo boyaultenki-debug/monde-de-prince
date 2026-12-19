@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Monde de Prince</title>
+    <meta name="description" content="Un petit monde en pixel art qui se construit seulement pendant que je travaille." />
+    <script type="module" crossorigin src="./assets/index-CKHXyx0Y.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-ej9gwl03.css">
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+
+    <!-- Panneau principal -->
+    <div id="hud">
+      <h1>MONDE DE PRINCE</h1>
+      <div id="tier-label"></div>
+      <div class="stats">
+        <div id="time" title="Temps total de travail">0h00</div>
+        <div id="money" title="Argent">0 €</div>
+      </div>
+      <div id="rates"></div>
+      <div id="task-label"></div>
+      <div class="bar"><div id="fill"></div></div>
+      <div id="task-detail"></div>
+      <div class="row">
+        <button id="go" type="button">▶ Je travaille</button>
+      </div>
+      <button id="cloud" type="button" title="Compte et sauvegarde en ligne">☁ Se connecter pour sauvegarder en ligne</button>
+      <!-- Boutons de test : visibles seulement avec ?debug dans l'adresse -->
+      <div id="debug" class="row small" hidden>
+        <button id="dbg-plus" type="button">+1 h</button>
+        <button id="dbg-speed" type="button">Vitesse x1</button>
+        <button id="dbg-reset" type="button">Reset</button>
+      </div>
+    </div>
+
+    <!-- Les 5 cadres qui s'ouvrent avec « Je travaille » -->
+    <div id="work-menu" hidden>
+      <div class="work-title">Sur quoi tu travailles ?</div>
+      <div id="work-icons"></div>
+    </div>
+
+    <!-- Feuille de route (à droite, cachée sur écran étroit) -->
+    <div id="roadmap-panel">
+      <h2>Feuille de route</h2>
+      <ol id="roadmap"></ol>
+    </div>
+
+    <!-- Zoom / recentrer -->
+    <div id="view-ctrl">
+      <button id="zoom-in" type="button" aria-label="Zoomer" title="Zoomer">+</button>
+      <button id="zoom-out" type="button" aria-label="Dézoomer" title="Dézoomer">−</button>
+      <button id="zoom-fit" type="button" aria-label="Centrer" title="Centrer">⌂</button>
+    </div>
+
+    <!-- Barre pendant le placement -->
+    <div id="place-bar" class="top-bar" hidden>
+      <span id="place-text"></span>
+      <button id="place-cancel" type="button">Annuler</button>
+    </div>
+
+    <!-- Outil terrain -->
+    <div id="terrain-bar" hidden>
+      <div class="tb-head">
+        <span class="tb-title">Terrain</span>
+        <span id="terrain-hint"></span>
+        <button id="terrain-close" type="button" aria-label="Fermer">✕</button>
+      </div>
+      <div class="tb-body">
+        <div class="tb-group">
+          <div class="tb-gtitle">Travaux</div>
+          <div id="terrain-works" class="tb-grid"></div>
+        </div>
+        <div class="tb-group tb-soils">
+          <div class="tb-gtitle">Sols <small>· matériaux payés à la validation</small></div>
+          <div id="terrain-soils" class="tb-grid"></div>
+        </div>
+      </div>
+      <div class="tb-foot">
+        <span class="seg">
+          <button id="shape-rect" type="button" class="on">▭ Rectangle</button>
+          <button id="shape-brush" type="button">✎ Pinceau</button>
+        </span>
+        <span id="terrain-cost"></span>
+        <button id="terrain-clear" type="button">Effacer</button>
+        <button id="terrain-go" type="button">Travailler sur la file</button>
+        <button id="terrain-ok" type="button" class="primary">Valider et travailler</button>
+      </div>
+    </div>
+
+    <!-- Modale générique (tâches, choix, parcelle, boutique, palier) -->
+    <div id="modal" class="modal" hidden>
+      <div class="box">
+        <button id="modal-close" type="button" aria-label="Fermer">✕</button>
+        <h2 id="modal-title"></h2>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- Petit message -->
+    <div id="toast" hidden></div>
+
+  </body>
+</html>
