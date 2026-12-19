@@ -67,27 +67,27 @@ export const SHORES = { grass: 'shore_grass', dirt: 'shore_dirt' } as const;
 
 // ---------------- coûts ----------------
 
-/** Abattre / retirer un prop (heures). */
-export const CLEAR_HOURS = { tree: 0.4, rock: 0.8 };
+/** Abattre / retirer un prop (heures) : arbre / buisson 15 min, rocher / objet 30 min. */
+export const CLEAR_HOURS = { tree: 0.25, rock: 0.5 };
 
 /** Sols que le joueur peut poser : heures de travail + matériaux (€, payés à la validation). */
 export const SOILS: Partial<Record<GroundId, { hours: number; eur: number }>> = {
-  concrete: { hours: 0.2, eur: 15 },
-  parquet: { hours: 0.3, eur: 40 },
-  pavers_grey: { hours: 0.3, eur: 30 },
-  pavers_red: { hours: 0.3, eur: 35 },
-  gravel: { hours: 0.15, eur: 10 },
-  tile_white: { hours: 0.4, eur: 50 },
-  tile_black: { hours: 0.4, eur: 50 },
-  lawn: { hours: 0.15, eur: 8 },
-  sand: { hours: 0.15, eur: 12 },
-  plowed: { hours: 0.2, eur: 0 },
+  concrete: { hours: 0.1, eur: 15 },
+  parquet: { hours: 0.2, eur: 40 },
+  pavers_grey: { hours: 0.2, eur: 30 },
+  pavers_red: { hours: 0.2, eur: 35 },
+  gravel: { hours: 0.1, eur: 10 },
+  tile_white: { hours: 0.25, eur: 50 },
+  tile_black: { hours: 0.25, eur: 50 },
+  lawn: { hours: 0.1, eur: 8 },
+  sand: { hours: 0.1, eur: 12 },
+  plowed: { hours: 0.1, eur: 0 },
 };
 
 /** Creuser d'un niveau (terre → fosse → peu profonde → profonde). */
-export const DIG_HOURS = 0.8;
+export const DIG_HOURS = 0.5;
 /** Assécher (eau ou fosse → terre). */
-export const FILL_HOURS = 0.8;
+export const FILL_HOURS = 0.5;
 /** Ce que devient une case asséchée. */
 export const FILLED_GROUND: GroundId = 'soil';
 /** Niveau d'eau minimum pour poser un objet "sur l'eau" (yacht, ponton). */

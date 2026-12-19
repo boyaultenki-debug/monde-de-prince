@@ -110,9 +110,9 @@ async function start() {
     ...(Object.keys(SOILS) as GroundId[]).map((g) => ({ label: GROUNDS[g].name, icon: `icon_t_${g}` as AssetName, a: { kind: 'soil', ground: g } as JobAction })),
   ];
   const HINTS: Record<JobAction['kind'], string> = {
-    clear: 'arbres et buissons 24 min, rochers et objets 48 min par case.',
-    dig: 'herbe → fosse → eau peu profonde → eau profonde, 48 min par niveau.',
-    fill: 'eau ou fosse → terre, 48 min par case.',
+    clear: 'arbres et buissons 15 min, rochers et objets 30 min par case.',
+    dig: 'herbe → fosse → eau peu profonde → eau profonde, 30 min par niveau.',
+    fill: 'eau ou fosse → terre, 30 min par case.',
     soil: 'sur une case dégagée, hors de l’eau. Temps et prix par case.',
   };
   let action = 0;
@@ -233,7 +233,7 @@ async function start() {
       const k = document.createElement('span');
       k.className = 'c';
       const min = (h: number) => `${Math.round(h * 60)} min`;
-      k.textContent = c ? `${min(c.hours)}${c.eur ? ` · ${c.eur} €` : ''}` : A.a.kind === 'clear' ? '24–48 min' : '48 min';
+      k.textContent = c ? `${min(c.hours)}${c.eur ? ` · ${c.eur} €` : ''}` : A.a.kind === 'clear' ? '15–30 min' : '30 min';
       b.append(im, n, k);
       b.onclick = () => {
         action = i;

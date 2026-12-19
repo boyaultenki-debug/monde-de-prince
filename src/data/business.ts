@@ -48,9 +48,9 @@ export const BUSINESSES = {
     name: 'Boutique en ligne',
     milestones: [
       learn('Apprentissage', 12),
-      { name: 'Boutique ouverte', hours: 10, cost: 500, active: 70, passive: 0 },
+      { name: 'Boutique ouverte', hours: 10, cost: 500, active: 100, passive: 0 },
       { name: 'Publicité', hours: 20, cost: 8000, active: 200, passive: 60 },
-      { name: 'Marque', hours: 30, cost: 40000, active: 450, passive: 600 },
+      { name: 'Marque', hours: 30, cost: 40000, active: 450, passive: 1000 },
     ],
   },
   video: {
@@ -67,8 +67,8 @@ export const BUSINESSES = {
     milestones: [
       learn('Apprentissage', 30),
       { name: 'Premier produit', hours: 40, cost: 0, active: 0, passive: 100 },
-      { name: 'Croissance', hours: 30, cost: 5000, active: 0, passive: 600 },
-      { name: 'Scale', hours: 50, cost: 60000, active: 0, passive: 3000 },
+      { name: 'Croissance', hours: 30, cost: 5000, active: 0, passive: 800 },
+      { name: 'Scale', hours: 50, cost: 60000, active: 0, passive: 3500 },
     ],
   },
   trading: {
