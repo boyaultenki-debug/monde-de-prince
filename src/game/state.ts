@@ -163,6 +163,8 @@ export class Game {
   ) {
     this.s = load(now);
     world.applyEdits(this.s.ground, this.s.removed);
+    // la file garde les durées du moment où on l'a remplie : on la remet aux durées actuelles
+    for (const j of this.s.queue) j.need = Math.min(j.need, this.jobHours(j) * 3600);
     if (this.s.running && this.s.task) {
       const gap = now - this.s.at;
       if (gap <= MAX_GAP_MS) {
@@ -422,6 +424,22 @@ export class Game {
   // =========================================================
   //  Terrain
   // =========================================================
+  /** Durée actuelle (heures) d'une case de la file. */
+  private jobHours(j: Job): number {
+    switch (j.action.kind) {
+      case 'clear': {
+        const prop = this.world.props[j.i];
+        return prop ? CLEAR_HOURS[prop.def.kind] : CLEAR_HOURS.tree;
+      }
+      case 'soil':
+        return SOILS[j.action.ground]?.hours ?? 0.1;
+      case 'dig':
+        return DIG_HOURS;
+      case 'fill':
+        return FILL_HOURS;
+    }
+  }
+
   /** Heures + € pour une action sur une case. null = pas possible ici. */
   jobCost(x: number, y: number, a: JobAction): { hours: number; eur: number } | null {
     const w = this.world;
